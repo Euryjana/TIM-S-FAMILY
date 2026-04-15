@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tim's Family Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; font-family: 'Fredoka', sans-serif;
+            /* Main Background Image */
+            background: url('images/opening.png') no-repeat center center fixed;
+            background-size: cover;
+        }
+
+        #game-container {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: flex-end; /* Keeps UI at the bottom */
+            height: 100vh;
+            padding: 20px; box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.1); 
+        }
+
+        /* Picture Placement - Adjusted to show the "Tim's Family" title in background */
+        .image-display {
+            flex: 1; 
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            justify-content: flex-end; 
+            width: 100%;
+            margin-top: 100px; /* Space for the background text */
+            padding-bottom: 20px;
+        }
+
+        #family-img {
+            max-height: 45vh; 
+            max-width: 80%;
+            border: 10px solid #ffffff; 
+            border-radius: 25px;
+            box-shadow: 0 12px 24px rgba(0,0,0,0.2);
+            background: #fff;
+        }
+
+        /* Target Drop Zone */
+        #drop-zone {
+            width: 400px; height: 85px; margin: 15px 0;
+            border: 5px dashed #4db6ac; border-radius: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.2rem; color: #00796b; font-weight: 600;
+        }
+
+        /* Bottom Choices Tab */
+        .choices-tab {
+            display: flex; gap: 20px; padding: 25px;
+            background: rgba(255, 255, 255, 0.9);
+            width: 100%; justify-content: center;
+            border-radius: 30px 30px 0 0;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.1);
+        }
+
+        .word-card {
+            background: #ffeb3b; padding: 15px 35px;
+            border-radius: 15px; cursor: pointer;
+            font-size: 2.2rem; font-weight: 600;
+            box-shadow: 0 6px 0 #fbc02d; border: none;
+            touch-action: none;
+        }
+
+        /* Blinking Logic */
+        @keyframes correct-blink {
+            0%, 100% { background-color: #ffeb3b; }
+            50% { background-color: #4CAF50; color: white; }
+        }
+        @keyframes wrong-blink {
+            0%, 100% { background-color: #ffeb3b; }
+            50% { background-color: #f44336; color: white; }
+        }
+        .blink-success { animation: correct-blink 0.4s ease 3; }
+        .blink-error { animation: wrong-blink 0.4s ease 2; }
+
+        /* Navigation Buttons - Algerian Font */
+        .nav-btn {
+            position: absolute; bottom: 120px;
+            padding: 12px 35px; font-family: 'Algerian', serif;
+            font-size: 2.2rem; color: white; border: none;
+            border-radius: 15px; cursor: pointer;
+        }
+        #next-btn { right: 40px; background: #ff7043; box-shadow: 0 6px 0 #d84315; }
+        #back-btn { left: 40px; background: #42a5f5; box-shadow: 0 6px 0 #1e88e5; }
+        .nav-btn:active { transform: translateY(4px); box-shadow: none; }
+
+        /* Final Screen */
+        #final-screen {
+            display: none; position: fixed; top:0; left:0; width:100%; height:100%;
+            background: #e0f2f1; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 2000;
+        }
+        #final-screen h1 { font-family: 'Fredoka', sans-serif; font-size: 6rem; color: #ff7043; }
+        .trophy { font-size: 10rem; margin: 20px; }
+
+        /* Start Overlay */
+        #overlay {
+            position: fixed; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.9); color: white;
+            display: flex; justify-content: center; align-items: center;
+            z-index: 3000; font-size: 3rem; cursor: pointer; text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div id="overlay" onclick="startGame()">CLICK TO PLAY</div>
+
+<div id="game-container">
+    <div class="image-display">
+        <img id="family-img" src="" alt="Loading...">
+        <div id="drop-zone">Drag word here</div>
+    </div>
+
+    <div class="choices-tab" id="bank"></div>
+
+    <button id="back-btn" class="nav-btn" onclick="prevPage()">RETURN</button>
+    <button id="next-btn" class="nav-btn" onclick="nextPage()">NEXT</button>
+</div>
+
+<div id="final-screen">
+    <h1>GREAT JOB!</h1>
+    <div class="trophy">🏆</div>
+    <button class="nav-btn" style="position:static; background:#4db6ac;" onclick="location.reload()">PLAY AGAIN</button>
+</div>
+
+<audio id="snd-correct" src="SOUND EFFECT/correct.audio.mp3"></audio>
+<audio id="snd-error" src="SOUND EFFECT/error.audio.mp3"></audio>
+<audio id="bg-music" src="bgmusic.mp3" loop></audio>
+
+<script>
+    const pages = [
+        { img: 'images/13.png', words: ['mother', 'grandmother', 'sister'], correct: 'mother' },
+        { img: 'images/19.png', words: ['mother', 'grandmother', 'sister'], correct: 'sister' },
+        { img: 'images/10.png', words: ['father', 'grandfather', 'brother'], correct: 'father' },
+        { img: 'images/16.png', words: ['father', 'grandfather', 'brother'], correct: 'brother' },
+        { img: 'images/7.png', words: ['grandmother', 'grandfather', 'mother'], correct: 'grandmother' },
+        { img: 'images/4.png', words: ['grandmother', 'grandfather', 'father'], correct: 'grandfather' }
+    ];
+
+    let currentPage = 0;
+
+    function startGame() {
+        document.getElementById('overlay').style.display = 'none';
+        document.getElementById('bg-music').play().catch(() => {});
+        loadPage();
+    }
+
+    function loadPage() {
+        if (currentPage >= pages.length) {
+            document.getElementById('final-screen').style.display = 'flex';
+            return;
+        }
+        
+        const data = pages[currentPage];
+        const imgEl = document.getElementById('family-img');
+        const bankEl = document.getElementById('bank');
+        const zoneEl = document.getElementById('drop-zone');
+
+        imgEl.src = data.img;
+        zoneEl.innerHTML = "Drag word here";
+        zoneEl.style.color = "#00796b";
+        bankEl.innerHTML = '';
+
+        data.words.forEach(word => {
+            const card = document.createElement('div');
+            card.className = 'word-card';
+            card.textContent = word;
+            card.draggable = true;
+            card.ondragstart = (e) => e.dataTransfer.setData('text', word);
+            card.onclick = () => checkAnswer(word, card);
+            bankEl.appendChild(card);
+        });
+    }
+
+    const zone = document.getElementById('drop-zone');
+    zone.ondragover = (e) => e.preventDefault();
+    zone.ondrop = (e) => {
+        const word = e.dataTransfer.getData('text');
+        const card = Array.from(document.querySelectorAll('.word-card')).find(c => c.textContent === word);
+        checkAnswer(word, card);
+    };
+
+    function checkAnswer(word, element) {
+        const correct = pages[currentPage].correct;
+        const dropZone = document.getElementById('drop-zone');
+
+        if (word === correct) {
+            document.getElementById('snd-correct').play().catch(() => {});
+            element.classList.add('blink-success');
+            dropZone.innerHTML = "<strong>" + word + "</strong>";
+            dropZone.style.color = "#388e3c";
+        } else {
+            document.getElementById('snd-error').play().catch(() => {});
+            element.classList.add('blink-error');
+            setTimeout(() => element.classList.remove('blink-error'), 1000);
+        }
+    }
+
+    function nextPage() {
+        currentPage++;
+        loadPage();
+    }
+
+    function prevPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            loadPage();
+        }
+    }
+</script>
+
+</body>
+</html>
